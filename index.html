@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DUELO DO SÉCULO</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js (WebGL Animation) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f19;
+            color: #f3f4f6;
+            overflow-x: hidden;
+        }
+        #webgl-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            pointer-events: none;
+        }
+        .glass-card {
+            background: rgba(17, 24, 39, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glass-button {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.2s ease;
+        }
+        .glass-button:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+        .opt-correct {
+            background-color: rgba(34, 197, 94, 0.25) !important;
+            border-color: #22c55e !important;
+            color: #4ade80 !important;
+        }
+        .opt-incorrect {
+            background-color: rgba(239, 68, 68, 0.25) !important;
+            border-color: #ef4444 !important;
+            color: #f87171 !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-cyan-500 selection:text-black">
+
+    <!-- WebGL Background Canvas -->
+    <canvas id="webgl-bg"></canvas>
+
+    <!-- Top Navigation -->
+    <nav class="w-full p-4 border-b border-gray-800 glass-card sticky top-0 z-50">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <span class="text-2xl">⚡</span>
+                <span class="font-extrabold tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-indigo-500">
+                    DUELO DO SÉCULO
+                </span>
+            </div>
+            <div class="text-xs font-semibold px-3 py-1 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800">
+                VERSÃO GRUPO
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <main class="flex-grow flex items-center justify-center p-4">
+        <div class="w-full max-w-3xl">
+
+            <!-- TELA INICIAL -->
+            <div id="start-screen" class="glass-card rounded-3xl p-8 md:p-12 text-center shadow-2xl space-y-6">
+                <div class="inline-block p-3 rounded-2xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 mb-2">
+                    🧠 Teste Definitivo de QI
+                </div>
+                <h1 class="text-4xl md:text-6xl font-black tracking-tight leading-tight">
+                    JOÃO LUCAS <span class="text-cyan-400">VS</span> SID
+                </h1>
+                <p class="text-gray-400 text-sm md:text-base max-w-lg mx-auto">
+                    60 Questões (10 por matéria) em formato 12-Axes. Quem reinará absoluto e quem vai tirar o Ranking de Madeira?
+                </p>
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-md mx-auto text-xs text-gray-300 py-4">
+                    <div class="p-3 rounded-xl bg-gray-800/50 border border-gray-700/50">📚 Linguagens</div>
+                    <div class="p-3 rounded-xl bg-gray-800/50 border border-gray-700/50">🏛️ Filos / Socio</div>
+                    <div class="p-3 rounded-xl bg-gray-800/50 border border-gray-700/50">⚔️ História</div>
+                    <div class="p-3 rounded-xl bg-gray-800/50 border border-gray-700/50">📐 Matemática</div>
+                    <div class="p-3 rounded-xl bg-gray-800/50 border border-gray-700/50">🧬 Biologia</div>
+                    <div class="p-3 rounded-xl bg-gray-800/50 border border-gray-700/50">🧪 Química</div>
+                </div>
+
+                <button onclick="startQuiz()" class="w-full max-w-sm py-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-extrabold text-lg shadow-lg hover:shadow-cyan-500/25 transition-all transform hover:-translate-y-0.5">
+                    INICIAR O DUELO
+                </button>
+            </div>
+
+            <!-- TELA DO QUIZ -->
+            <div id="quiz-screen" class="hidden glass-card rounded-3xl p-6 md:p-10 shadow-2xl space-y-6">
+                <!-- Header do Quiz -->
+                <div class="flex flex-wrap justify-between items-center gap-4 pb-4 border-b border-gray-800">
+                    <div>
+                        <span id="subject-tag" class="text-xs font-semibold px-3 py-1 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800">
+                            Matéria
+                        </span>
+                        <h3 class="text-sm text-gray-400 mt-1">Questão <span id="q-id" class="text-white font-bold">1</span> de 60</h3>
+                    </div>
+                    <!-- Timer -->
+                    <div class="flex items-center space-x-2 bg-gray-900/80 px-4 py-2 rounded-xl border border-gray-700">
+                        <span class="text-xs text-gray-400">Tempo:</span>
+                        <span id="timer-display" class="font-mono font-bold text-cyan-400">01:00</span>
+                    </div>
+                </div>
+
+                <!-- Barra de Progresso -->
+                <div class="w-full bg-gray-800 h-2 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="bg-gradient-to-r from-cyan-500 to-indigo-500 h-full w-0 transition-all duration-300"></div>
+                </div>
+
+                <!-- Enunciado -->
+                <div class="py-2">
+                    <h2 id="question-text" class="text-lg md:text-xl font-bold leading-relaxed text-gray-100">
+                        Carregando pergunta...
+                    </h2>
+                </div>
+
+                <!-- Opções de Resposta -->
+                <div id="options-container" class="space-y-3">
+                    <!-- Opções geradas via JS -->
+                </div>
+
+                <!-- Feedback Visual -->
+                <div id="feedback-msg" class="hidden p-3 rounded-xl text-center font-bold text-sm"></div>
+            </div>
+
+            <!-- TELA DE RESULTADOS -->
+            <div id="results-screen" class="hidden glass-card rounded-3xl p-6 md:p-10 shadow-2xl space-y-6 text-center">
+                <div class="space-y-2">
+                    <span class="text-xs font-semibold px-3 py-1 rounded-full bg-purple-950 text-purple-400 border border-purple-800">
+                        RESULTADO FINAL
+                    </span>
+                    <h2 class="text-3xl md:text-5xl font-black">DUELO CONCLUÍDO</h2>
+                </div>
+
+                <!-- Box de Rank Emblema -->
+                <div class="p-6 rounded-2xl bg-gray-900/90 border border-gray-800 max-w-md mx-auto space-y-3">
+                    <div id="rank-emoji" class="text-6xl">🪵</div>
+                    <div id="rank-name" class="text-2xl font-black text-amber-500">Ranking de Madeira</div>
+                    <div id="rank-score" class="text-4xl font-extrabold text-white">0.0 / 100</div>
+                    <p id="rank-quote" class="text-sm italic text-gray-400">"Frase do easter egg"</p>
+                </div>
+
+                <!-- Detalhamento de Eixos estilo 12-Axes -->
+                <div class="text-left space-y-4 max-w-md mx-auto">
+                    <h3 class="text-sm font-bold text-gray-400 uppercase tracking-wider">Desempenho por Eixo</h3>
+                    <div id="axes-container" class="space-y-3">
+                        <!-- Barras de matérias via JS -->
+                    </div>
+                </div>
+
+                <!-- Botões de Ação -->
+                <div class="pt-4 flex flex-col sm:flex-row gap-3 justify-center">
+                    <button onclick="location.reload()" class="py-3 px-6 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 font-bold text-white shadow-lg">
+                        Jogar Novamente 🔄
+                    </button>
+                    <button onclick="copyResults()" class="py-3 px-6 rounded-xl glass-button font-bold text-gray-300">
+                        Copiar Resultado 📋
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="p-4 text-center text-xs text-gray-600 border-t border-gray-900">
+        Duelo do Século &copy; 2026 - Desenvolvido para Zueira entre Amigos
+    </footer>
+
+    <!-- Script Principal -->
+    <script>
+        // Banco de Questões (60 Questões - 10 por Matéria - Pontuação Total = 100)
+        // Fácil: 1.0pt | Média: 2.0pt | Difícil: 3.0pt
+        const questionsDB = [
+            // --- LINGUAGENS (10 Qs) ---
+            { subject: "Linguagens", text: "Em 'Victor tenta ler um poema de amor para a Helena', qual a função sintática de 'um poema de amor'?", options: ["Objeto Direto", "Objeto Indireto", "Sujeito Passivo", "Complemento de Preguiça"], correct: 0, diff: "facil", time: 60, pts: 1.0 },
+            { subject: "Linguagens", text: "Assinale a frase com a regência correta enquanto Victor lê uma mensagem no grupo:", options: ["Victor assistiu o filme sozinho.", "Victor assistiu ao filme deitado na cama.", "Victor visou ao alvo e errou.", "Victor obedeceu o regulamento."], correct: 1, diff: "facil", time: 60, pts: 1.0 },
+            { subject: "Linguagens", text: "[Interpretação] O texto diz: 'João Lucas jurou que estudaria, mas abriu o jogo às 2h'. O que a conjunção 'mas' expressa?", options: ["Adição", "Oposição / Adversidade", "Conclusão", "Explicação de zoeira"], correct: 1, diff: "facil", time: 60, pts: 1.0 },
+            { subject: "Linguagens", text: "[Inglês] Read: 'Davizinho said he would pay Pedro, but he broke his promise.' What does 'broke' mean?", options: ["Quebrou um objeto", "Faliu totalmente", "Descumpriu a promessa", "Pagou com juros"], correct: 2, diff: "facil", time: 60, pts: 1.0 },
+            { subject: "Linguagens", text: "Assinale a opção com a grafia correta da palavra frequente nas desculpas de João Teixeira:", options: ["Exceção", "Exceçção", "Esseção", "Exseção"], correct: 0, diff: "medio", time: 150, pts: 2.0 },
+            { subject: "Linguagens", text: "[Interpretação] 'Mesmo sob pressão de Sid, Victor não respondeu a chamada.' A expressão 'mesmo sob' traz ideia de:", options: ["Causa", "Concessão", "Condição", "Tempo"], correct: 1, diff: "medio", time: 150, pts: 2.0 },
+            { subject: "Linguagens", text: "[Inglês] 'If João Lucas had texted earlier, he would have played with us.' This sentence structure is:", options: ["First Conditional", "Second Conditional", "Third Conditional", "Present Continuous"], correct: 2, diff: "medio", time: 150, pts: 2.0 },
+            { subject: "Linguagens", text: "Na frase 'Sabe-se que João Máximo não lê o enunciado', a oração sublinhada é:", options: ["Substantiva Objetiva Direta", "Substantiva Subjetiva", "Adjetiva Explicativa", "Adverbial Causal"], correct: 1, diff: "dificil", time: 300, pts: 3.0 },
+            { subject: "Linguagens", text: "[Interpretação Complexa] Em metáforas onde Gustavo representa a moderação e Sid a impulsividade, o texto infere que:", options: ["Ambos concordam em tudo", "Há um contraste de temperamentos", "Sid é o mais calmo", "Gustavo não tem opinião"], correct: 1, diff: "dificil", time: 300, pts: 3.0 },
+            { subject: "Linguagens", text: "[Inglês] Choose the synonym of 'reluctant' in: 'Lucas was reluctant to clean his room':", options: ["Eager", "Hesitant", "Happy", "Bold"], correct: 1, diff: "dificil", time: 300, pts: 3.0 },
+
+            // --- FILOSOFIA / SOCIOLOGIA (10 Qs) ---
+            { subject: "Filos/Socio", text: "Qual filósofo grego foi mestre de Platão e costumava deixar João Teixeira sem respostas?", options: ["Sócrates", "Aristóteles", "Epicuro", "Zeno"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "Filos/Socio", text: "O Liberalismo Econômico defende fundamentalmente:", options: ["Livre mercado e pouca intervenção estatal", "Estatização total da economia", "Fim da propriedade privada", "Monopólio real absoluto"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "Filos/Socio", text: "Quem escreveu 'O Manifesto Comunista' e elaborou o Socialismo Científico, ideologia que Lucas tenta explicar no grupo?", options: ["Karl Marx e Friedrich Engels", "Adam Smith", "Max Weber", "Thomas Hobbes"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "Filos/Socio", text: "Ao se recusar a assumir compromissos com Ana Laura, qual conceito existencialista de Sartre sobre 'má-fé' o Lucas exemplifica?", options: ["Fugir da própria responsabilidade e liberdade", "Seguir o Imperativo Categórico", "Alienção do Trabalho", "Teoria do Conhecimento"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "Filos/Socio", text: "O conceito marxista de 'Alienação do Trabalho', frequentemente discutido por Lucas, refere-se a:", options: ["O trabalhador perder o controle sobre o produto da sua força de trabalho", "Ficar alucinado estudando sociologia", "Desconectar-se da internet", "Ser enganado pelo Gustavo"], correct: 0, diff: "medio", time: 75, pts: 2.0 },
+            { subject: "Filos/Socio", text: "A ideologia do Fascismo (Século XX), que João Máximo apoia por engano achando que é um clube de futebol, tem como traço:", options: ["Totalitarismo, ultranacionalismo e culto ao líder", "Defesa das liberdades individuais plenas", "Anarquismo libertário", "Democracia participativa"], correct: 0, diff: "medio", time: 75, pts: 2.0 },
+            { subject: "Filos/Socio", text: "Qual sociólogo clássico desenvolveu a teoria dos 'Tipos Ideais' e da 'Ação Social'?", options: ["Max Weber", "Émile Durkheim", "Auguste Comte", "Thomas Hobbes"], correct: 0, diff: "medio", time: 75, pts: 2.0 },
+            { subject: "Filos/Socio", text: "O Mito da Caverna de Platão representa a passagem do mundo sensitivo para qual mundo?", options: ["Mundo das Ideias (Inteligível)", "Mundo dos Sonhos de Sid", "Mundo dos Mortos", "Mundo Virtual"], correct: 0, diff: "dificil", time: 120, pts: 3.0 },
+            { subject: "Filos/Socio", text: "Thomas Hobbes defendia que o estado de natureza humana era de guerra contínua. Para evitar o caos, propôs:", options: ["O Contrato Social e o Estado Absoluto (O Leviatã)", "A abolição de qualquer governo", "A eleição direta a cada 2 anos", "A divisão de terras igualitária"], correct: 0, diff: "dificil", time: 120, pts: 3.0 },
+            { subject: "Filos/Socio", text: "A 'Indústria Cultural', termo cunhado por Adorno e Horkheimer, refere-se a:", options: ["Padronização e mercantilização da cultura de massa", "Fábricas de instrumentos musicais", "Incentivo estatal ao teatro erudito", "Criação de redes de amigos"], correct: 0, diff: "dificil", time: 120, pts: 3.0 },
+
+            // --- HISTÓRIA (10 Qs) ---
+            { subject: "História", text: "Quem é considerado o oficializador do Descobrimento do Brasil em 1500?", options: ["Pedro Álvares Cabral", "Cristóvão Colombo", "João Máximo", "Vasco da Gama"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "História", text: "A Segunda Guerra Mundial (1939-1945) começou oficialmente após a invasão alemã de qual país?", options: ["Polônia", "França", "Rússia", "Inglaterra"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "História", text: "Durante a Guerra Fria, o mundo ficou dividido entre o bloco capitalista e o bloco socialista defendido teoricamento por Lucas, liderados por:", options: ["EUA (Capitalista) e URSS (Socialista)", "Alemanha e Japão", "Brasil e Argentina", "França e Inglaterra"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "História", text: "Em 1964, instaurou-se no Brasil um regime autoritário de exceção. Qual foi esse regime militar estudado por João Máximo?", options: ["Ditadura Militar Brasileira", "República Oligárquica", "Império do Brasil", "Estado Novo de Vargas"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "História", text: "O Tratado de Tordesilhas (1494) dividia as terras descobertas entre quais reinos?", options: ["Portugal e Espanha", "Inglaterra e França", "Holanda e Portugal", "Espanha e Itália"], correct: 0, diff: "medio", time: 75, pts: 2.0 },
+            { subject: "História", text: "Qual evento é considerado o marco final da Guerra Fria em 1991?", options: ["Queda do Muro de Berlim e Queda da URSS", "Bomba de Hiroshima", "Crise dos Mísseis em Cuba", "Guerra da Coreia"], correct: 0, diff: "medio", time: 75, pts: 2.0 },
+            { subject: "História", text: "Durante a Segunda Guerra Mundial, o regime militar totalitário de Mussolini na Itália inspirou a formação do EIXO com quais países?", options: ["Alemanha e Japão", "EUA e União Soviética", "França e Reino Unido", "China e Brasil"], correct: 0, diff: "medio", time: 75, pts: 2.0 },
+            { subject: "História", text: "O Ato Institucional Nº 5 (AI-5), ápice do autoritarismo no Regime Militar brasileira que João Máximo tentou defender, decretou:", options: ["Fechamento do Congresso e suspensão de garantias constitucionais", "Abertura democrática imediata", "Fim da censura nos jornais", "Eleições diretas para o Senado"], correct: 0, diff: "dificil", time: 120, pts: 3.0 },
+            { subject: "História", text: "Se João Teixeira estivesse na Revolução Francesa, em qual grupo dos Estados Gerais ele ficaria?", options: ["Terceiro Estado (Povo/Burguesia)", "Primeiro Estado (Clero)", "Segundo Estado (Nobreza)", "Família Real"], correct: 0, diff: "dificil", time: 120, pts: 3.0 },
+            { subject: "História", text: "A Crise dos Mísseis de 1962 quase levou o mundo a uma guerra nuclear entre EUA e URSS. Em qual ilha ocorreu?", options: ["Cuba", "Madagascar", "Haiti", "Irlanda"], correct: 0, diff: "dificil", time: 120, pts: 3.0 },
+
+            // --- MATEMÁTICA (10 Qs) ---
+            { subject: "Matemática", text: "Se Davizinho tem R$ 50 e deve R$ 30 para Pedro, quanto lhe sobra se ele pagar a dívida?", options: ["R$ 20", "R$ 30", "R$ 0 (fugiu sem pagar)", "R$ 50"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "Matemática", text: "Qual o resultado de 7 x 8 segundo os cálculos de João Lucas?", options: ["56", "54", "49", "64"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "Matemática", text: "Qual a raiz quadrada de 144?", options: ["12", "14", "10", "16"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "Matemática", text: "Sid tentando impressionar Anahí tem 3 camisetas e 2 calças. Quantas combinações diferentes ele pode vestir?", options: ["6", "5", "8", "9"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "Matemática", text: "Se Davi comprou um presente para a Hérica com 20% de desconto e pagou R$ 80, qual era o preço original?", options: ["R$ 100", "R$ 90", "R$ 110", "R$ 120"], correct: 0, diff: "medio", time: 75, pts: 2.0 },
+            { subject: "Matemática", text: "Resolva a equação de primeiro grau: 3x - 9 = 0", options: ["x = 3", "x = -3", "x = 9", "x = 0"], correct: 0, diff: "medio", time: 75, pts: 2.0 },
+            { subject: "Matemática", text: "Um triângulo tem base 10cm e altura 6cm. Qual a sua área?", options: ["30 cm²", "60 cm²", "15 cm²", "45 cm²"], correct: 0, diff: "medio", time: 75, pts: 2.0 },
+            { subject: "Matemática", text: "Davizinho saiu para lanchar sozinho. Se a conta deu R$ 150 e ele deixou 10% de gorjeta, quanto pagou no total?", options: ["R$ 165", "R$ 160", "R$ 170", "R$ 155"], correct: 0, diff: "dificil", time: 120, pts: 3.0 },
+            { subject: "Matemática", text: "Qual a probabilidade de lançar um dado comum de 6 faces e sair um número par?", options: ["50% (3/6)", "33% (2/6)", "66% (4/6)", "16% (1/6)"], correct: 0, diff: "dificil", time: 120, pts: 3.0 },
+            { subject: "Matemática", text: "João Lucas demora 40 minutos para ir à escola. Se ele aumentar sua velocidade em 100%, quanto tempo levará?", options: ["20 minutos", "10 minutos", "30 minutos", "0 minutos"], correct: 0, diff: "dificil", time: 120, pts: 3.0 },
+
+            // --- BIOLOGIA (10 Qs) ---
+            { subject: "Biologia", text: "Qual organela celular é responsável pela produção de energia (ATP) e que falta no Gustavo de manhã?", options: ["Mitocôndria", "Complexo de Golgi", "Ribossomo", "Lisossomo"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "Biologia", text: "O processo pelo qual as plantas utilizam luz solar para produzir alimento chama-se:", options: ["Fotossíntese", "Respiração Celular", "Fermentação", "Transpiração"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "Biologia", text: "Qual gás é essencial para a respiração humana?", options: ["Oxigênio (O2)", "Gás Carbônico (CO2)", "Nitrogênio (N2)", "Metano (CH4)"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "Biologia", text: "Qual é a principal função dos glóbulos vermelhos (hemácias) no sangue?", options: ["Transportar oxigênio", "Combater infecções", "Coagular o sangue", "Produzir hormônios"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "Biologia", text: "No DNA, a base nitrogenada Adenina (A) pareia sempre com:", options: ["Timina (T)", "Citosina (C)", "Guanina (G)", "Uracila (U)"], correct: 0, diff: "medio", time: 75, pts: 2.0 },
+            { subject: "Biologia", text: "Qual o nome do bioma brasileiro caracterizado por vegetação rasteira e clima semiárido?", options: ["Caatinga", "Cerrado", "Mata Atlântica", "Pantanal"], correct: 0, diff: "medio", time: 75, pts: 2.0 },
+            { subject: "Biologia", text: "A relação ecológica onde uma espécie se beneficia sem prejudicar a outra chama-se:", options: ["Comensalismo", "Parasitismo", "Competição", "Predatismo"], correct: 0, diff: "medio", time: 75, pts: 2.0 },
+            { subject: "Biologia", text: "Se Gustavo fizer um cruzamento genético Heterozigoto (Aa x Aa), qual a chance de nascer recessivo (aa)?", options: ["25% (1/4)", "50% (2/4)", "75% (3/4)", "0%"], correct: 0, diff: "dificil", time: 120, pts: 3.0 },
+            { subject: "Biologia", text: "O hormônio responsável por reduzir a glicose no sangue é a:", options: ["Insulina", "Glucagon", "Adrenalina", "Cortisol"], correct: 0, diff: "dificil", time: 120, pts: 3.0 },
+            { subject: "Biologia", text: "Animais ectotérmicos são aqueles que:", options: ["Dependem de fontes externas de calor para regular o corpo", "Produzem o próprio calor interno", "Não respiram oxigênio", "Vivem exclusivamente no gelo"], correct: 0, diff: "dificil", time: 120, pts: 3.0 },
+
+            // --- QUÍMICA (10 Qs) ---
+            { subject: "Química", text: "Qual é a fórmula química da água purificada que o Victor bebe?", options: ["H2O", "CO2", "NaCl", "O2"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "Química", text: "O elemento químico representado pelo símbolo 'Na' é o:", options: ["Sódio", "Nitrogênio", "Nióbio", "Néon"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "Química", text: "Substâncias que possuem pH menor que 7 são consideradas:", options: ["Ácidas", "Básicas / Alcalinas", "Neutras", "Salinas"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "Química", text: "Qual o elemento mais abundante na atmosfera terrestre?", options: ["Nitrogênio", "Oxigênio", "Gás Carbônico", "Hidrogênio"], correct: 0, diff: "facil", time: 25, pts: 1.0 },
+            { subject: "Química", text: "A ligação química formada pelo compartilhamento de elétrons é chamada de:", options: ["Covalente", "Iônica", "Metálica", "De Hidrogênio"], correct: 0, diff: "medio", time: 75, pts: 2.0 },
+            { subject: "Química", text: "Qual é a massa molar aproximada da molécula de água (H2O)? (H=1, O=16)", options: ["18 g/mol", "16 g/mol", "20 g/mol", "32 g/mol"], correct: 0, diff: "medio", time: 75, pts: 2.0 },
+            { subject: "Química", text: "A passagem direta do estado sólido para o estado gasoso chama-se:", options: ["Sublimação", "Evaporação", "Fusão", "Condensação"], correct: 0, diff: "medio", time: 75, pts: 2.0 },
+            { subject: "Química", text: "Qual o número atômico do Carbono, a base da Química Orgânica?", options: ["6", "12", "8", "14"], correct: 0, diff: "dificil", time: 120, pts: 3.0 },
+            { subject: "Química", text: "Em uma reação de Oxirredução, o agente redutor é aquele que:", options: ["Perde elétrons e sofre oxidação", "Ganha elétrons e sofre redução", "Não altera seu nox", "Muda de cor instantaneamente"], correct: 0, diff: "dificil", time: 120, pts: 3.0 },
+            { subject: "Química", text: "Qual gás nobre possui número atômico 2 e é usado em balões festivos?", options: ["Hélio", "Neônio", "Argônio", "Criptônio"], correct: 0, diff: "dificil", time: 120, pts: 3.0 }
+        ];
+
+        // Atualizar tempos também nas questões de Linguagens
+        questionsDB.forEach(q => {
+            if (q.diff === "facil") q.time = 25;
+            else if (q.diff === "medio") q.time = 75;
+            else if (q.diff === "dificil") q.time = 120;
+        });
+
+        // Variáveis do Estado do Quiz
+        let currentIdx = 0;
+        let totalScore = 0;
+        let timerInterval = null;
+        let timeLeft = 0;
+        let isAnswering = false;
+
+        const subjectScores = {
+            "Linguagens": { earned: 0, max: 17.0 },
+            "Filos/Socio": { earned: 0, max: 17.0 },
+            "História": { earned: 0, max: 17.0 },
+            "Matemática": { earned: 0, max: 17.0 },
+            "Biologia": { earned: 0, max: 16.0 },
+            "Química": { earned: 0, max: 16.0 }
+        };
+
+        // Função para embaralhar alternativas mantendo o índice correto atualizado
+        function shuffleOptions(question) {
+            const correctAnswerText = question.options[question.correct];
+            for (let i = question.options.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [question.options[i], question.options[j]] = [question.options[j], question.options[i]];
+            }
+            question.correct = question.options.indexOf(correctAnswerText);
+        }
+
+        // Embaralhar as alternativas de todas as questões na inicialização
+        questionsDB.forEach(q => shuffleOptions(q));
+
+        // Inicializar fundo WebGL (Three.js)
+        function initWebGL() {
+            try {
+                const canvas = document.getElementById('webgl-bg');
+                const scene = new THREE.Scene();
+                const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+                const geometry = new THREE.BufferGeometry();
+                const count = 120;
+                const positions = new Float32Array(count * 3);
+
+                for(let i = 0; i < count * 3; i++) {
+                    positions[i] = (Math.random() - 0.5) * 15;
+                }
+
+                geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                const material = new THREE.PointsMaterial({
+                    size: 0.05,
+                    color: 0x06b6d4,
+                    transparent: true,
+                    opacity: 0.6
+                });
+
+                const particles = new THREE.Points(geometry, material);
+                scene.add(particles);
+
+                camera.position.z = 5;
+
+                function animate() {
+                    requestAnimationFrame(animate);
+                    particles.rotation.y += 0.001;
+                    particles.rotation.x += 0.0005;
+                    renderer.render(scene, camera);
+                }
+                animate();
+
+                window.addEventListener('resize', () => {
+                    camera.aspect = window.innerWidth / window.innerHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+            } catch(e) {
+                console.log("WebGL não carregado:", e);
+            }
+        }
+
+        function startQuiz() {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('quiz-screen').classList.remove('hidden');
+            currentIdx = 0;
+            totalScore = 0;
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            if(currentIdx >= questionsDB.length) {
+                showResults();
+                return;
+            }
+
+            isAnswering = false;
+            const q = questionsDB[currentIdx];
+
+            // Atualizar Meta
+            document.getElementById('subject-tag').textContent = q.subject;
+            document.getElementById('q-id').textContent = currentIdx + 1;
+            document.getElementById('question-text').textContent = q.text;
+
+            // Barra de Progresso
+            const pct = ((currentIdx) / questionsDB.length) * 100;
+            document.getElementById('progress-bar').style.width = pct + '%';
+
+            // Reset Feedback
+            const fb = document.getElementById('feedback-msg');
+            fb.className = 'hidden p-3 rounded-xl text-center font-bold text-sm';
+            fb.textContent = '';
+
+            // Opções
+            const optContainer = document.getElementById('options-container');
+            optContainer.innerHTML = '';
+
+            q.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full text-left p-4 rounded-xl glass-button flex items-center justify-between text-sm md:text-base transition-all';
+                btn.innerHTML = `<span class="font-semibold text-gray-200">${String.fromCharCode(65 + idx)}) ${opt}</span>`;
+                btn.onclick = () => selectOption(idx);
+                optContainer.appendChild(btn);
+            });
+
+            // Temporizador
+            clearInterval(timerInterval);
+            timeLeft = q.time;
+            updateTimerDisplay();
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                updateTimerDisplay();
+                if(timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    selectOption(-1); // Tempo esgotado
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const m = Math.floor(timeLeft / 60).toString().padStart(2, '0');
+            const s = (timeLeft % 60).toString().padStart(2, '0');
+            document.getElementById('timer-display').textContent = `${m}:${s}`;
+        }
+
+        function selectOption(optIdx) {
+            if(isAnswering) return;
+            isAnswering = true;
+            clearInterval(timerInterval);
+
+            const q = questionsDB[currentIdx];
+            const buttons = document.getElementById('options-container').children;
+            const fb = document.getElementById('feedback-msg');
+
+            fb.classList.remove('hidden');
+
+            if(optIdx === q.correct) {
+                totalScore += q.pts;
+                if (subjectScores[q.subject]) {
+                    subjectScores[q.subject].earned += q.pts;
+                }
+                buttons[optIdx].classList.add('opt-correct');
+                fb.className = 'p-3 rounded-xl text-center font-bold text-sm bg-green-500/20 text-green-400 border border-green-500/30';
+                fb.textContent = '✨ Resposta Correta!';
+            } else {
+                if(optIdx >= 0) {
+                    buttons[optIdx].classList.add('opt-incorrect');
+                }
+                buttons[q.correct].classList.add('opt-correct');
+                fb.className = 'p-3 rounded-xl text-center font-bold text-sm bg-red-500/20 text-red-400 border border-red-500/30';
+                fb.textContent = optIdx === -1 ? `⏰ Tempo esgotado! Correta: ${q.options[q.correct]}` : `❌ Incorreta! Correta: ${q.options[q.correct]}`;
+            }
+
+            // Desabilitar botões
+            for(let b of buttons) {
+                b.disabled = true;
+            }
+
+            // Avanço Automático após 1.2 segundos
+            setTimeout(() => {
+                currentIdx++;
+                loadQuestion();
+            }, 1200);
+        }
+
+        function showResults() {
+            document.getElementById('quiz-screen').classList.add('hidden');
+            document.getElementById('results-screen').classList.remove('hidden');
+
+            const score = Math.min(100, totalScore).toFixed(1);
+            document.getElementById('rank-score').textContent = `${score} / 100`;
+
+            let rankEmoji = "🪵";
+            let rankName = "Ranking de Madeira";
+            let rankQuote = '"Você não tem mais salvação"';
+
+            if(score >= 90) {
+                rankEmoji = "💎";
+                rankName = "Ranking Platina";
+                rankQuote = '"você é o novo davizinho?"';
+            } else if(score >= 70) {
+                rankEmoji = "🥇";
+                rankName = "Ranking de Ouro";
+                rankQuote = '"Muito bem, Siuuuuu"';
+            } else if(score >= 55) {
+                rankEmoji = "🥈";
+                rankName = "Ranking de Prata";
+                rankQuote = '"Parabéns pela conquista"';
+            } else if(score >= 40) {
+                rankEmoji = "🥉";
+                rankName = "Ranking de Bronze";
+                rankQuote = '"Pode melhorar hein amigo"';
+            }
+
+            document.getElementById('rank-emoji').textContent = rankEmoji;
+            document.getElementById('rank-name').textContent = rankName;
+            document.getElementById('rank-quote').textContent = rankQuote;
+
+            // Renderizar Eixos
+            const axes = document.getElementById('axes-container');
+            axes.innerHTML = '';
+
+            for(let sub in subjectScores) {
+                const s = subjectScores[sub];
+                const pct = Math.min(100, Math.round((s.earned / s.max) * 100));
+                
+                const div = document.createElement('div');
+                div.className = 'space-y-1';
+                div.innerHTML = `
+                    <div class="flex justify-between text-xs font-semibold text-gray-300">
+                        <span>${sub}</span>
+                        <span>${pct}% (${s.earned.toFixed(1)} pts)</span>
+                    </div>
+                    <div class="w-full bg-gray-800 h-2 rounded-full overflow-hidden">
+                        <div class="bg-cyan-500 h-full" style="width: ${pct}%"></div>
+                    </div>
+                `;
+                axes.appendChild(div);
+            }
+        }
+
+        function copyResults() {
+            const text = `🧠 DUELO DO SÉCULO\nPontuação: ${totalScore.toFixed(1)}/100\n${document.getElementById('rank-emoji').textContent} ${document.getElementById('rank-name').textContent}\n${document.getElementById('rank-quote').textContent}`;
+            
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            
+            alert('Resultado copiado para a área de transferência!');
+        }
+
+        window.onload = function() {
+            initWebGL();
+        }
+    </script>
+</body>
+</html>
